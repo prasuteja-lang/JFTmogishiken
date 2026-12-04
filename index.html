@@ -321,12 +321,12 @@ table.hasil .wt{color:#9FB0C6;font-size:13px}
 <script>
 /* ===== Versi GitHub Pages: pengganti google.script.run (semua panggilan ke doPost Code JFT) ===== */
 (function(){
-  var URL_API='https://script.google.com/macros/s/AKfycbxo14UpHBPNPKAhzwqbDl0hM407D5C7vSZ1RHzuUFnbU__BRxGZ7Yia106Lz3ByPGX9/exec';
+  var URL_API='GANTI_DENGAN_LINK_EXEC_JFT';
   function panggil(fn,args,ok,gagal){
     var ac=window.AbortController?new AbortController():null,to=ac?setTimeout(function(){ac.abort()},60000):0;
     fetch(URL_API,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),signal:ac?ac.signal:undefined})
     .then(function(r){return r.text()})
-    .then(function(t){clearTimeout(to);var d;try{d=JSON.parse(t)}catch(x){throw new Error('Server tidak membalas dengan benar (cek deploy Anyone / Versi baru).')}
+    .then(function(t){clearTimeout(to);var d;try{d=JSON.parse(t)}catch(x){throw new Error('Server tidak membalas dengan benar. Balasan server: "'+String(t).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,200)+'"')}
       if(d&&d.s===1){if(ok)ok(d.r)}else if(gagal)gagal(new Error((d&&d.e)||'Server error'))})
     .catch(function(e){clearTimeout(to);if(gagal)gagal(e&&e.name==='AbortError'?new Error('Koneksi timeout: server terlalu lama membalas'):e)});
   }
