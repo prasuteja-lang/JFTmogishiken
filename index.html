@@ -220,7 +220,8 @@ table.hasil .wt{color:#9FB0C6;font-size:13px}
 .evt{font-weight:700;margin:0 0 6px}.ev.benar .evt b,.ev.benar .evt{color:#0b6b3a}.ev.salah .evt{color:#9b1c14}
 .evo{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;line-height:1.9;font-size:17px;background:#fff}
 .evo .bl{flex:none;width:2em;height:2em;border-radius:50%;background:#EEF1F6;color:var(--ln,#12294A);display:grid;place-items:center;font-weight:900}
-.evo .tg{margin-left:auto;flex:none;font-size:.8em;font-weight:900;white-space:nowrap}
+.evo .evt2{flex:1;min-width:0}
+.evo .tg{margin-left:auto;flex:none;font-size:1.5em;line-height:1.3;font-weight:900;white-space:nowrap}
 .evo.ok{border-color:#2BA66A;background:#E4F5EC}.evo.ok .bl{background:#2BA66A;color:#fff}.evo.ok .tg{color:#0b6b3a}
 .evo.no{border-color:#D8453B;background:#FDE7E5}.evo.no .bl{background:#D8453B;color:#fff}.evo.no .tg{color:#9b1c14}
 .evbox{border-radius:8px;padding:10px 14px;margin:10px 0 0;line-height:1.9;font-size:17px}
@@ -320,7 +321,7 @@ table.hasil .wt{color:#9FB0C6;font-size:13px}
 <script>
 /* ===== Versi GitHub Pages: pengganti google.script.run (semua panggilan ke doPost Code JFT) ===== */
 (function(){
-  var URL_API='https://script.google.com/macros/s/AKfycbxo14UpHBPNPKAhzwqbDl0hM407D5C7vSZ1RHzuUFnbU__BRxGZ7Yia106Lz3ByPGX9/exec';
+  var URL_API='GANTI_DENGAN_LINK_EXEC_JFT';
   function panggil(fn,args,ok,gagal){
     var ac=window.AbortController?new AbortController():null,to=ac?setTimeout(function(){ac.abort()},60000):0;
     fetch(URL_API,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),signal:ac?ac.signal:undefined})
@@ -732,7 +733,7 @@ function renderEval(){
       +'<div class="evopts">'+x.opts.map(function(o){
         var ok=!!x.ans&&o.k===x.ans, me=x.jaw&&o.k===x.jaw;
         return '<div class="evo'+(ok?' ok':'')+(me&&!ok?' no':'')+(me?' me':'')+'"><span class="bl">'+esc(o.k)+'</span><span class="evt2">'+optHtml(o)+'</span>'
-          +(ok||me?'<span class="tg">'+(ok&&me?'✓ benar · jawaban saya':ok?'✓ benar':'✗ jawaban saya')+'</span>':'')+'</div>'}).join('')+'</div>'
+          +(ok||me?'<span class="tg" role="img" aria-label="'+(ok?'Jawaban benar':'Jawaban salah')+'">'+(ok?'✓':'✗')+'</span>':'')+'</div>'}).join('')+'</div>'
       +(x.ans?'':'<div class="evbox nol">Kunci jawaban soal ini belum diisi.</div>')
       +(x.jaw?'':'<div class="evbox nol"><b>Jawaban saya:</b>Tidak dijawab</div>')
       +'</div>';
