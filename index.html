@@ -710,7 +710,17 @@ function ke_hasil(){
 var EV=null,EVF='all';
 function optHtml(o){return !o?'-':(o.i?'<img class="oimg" src="'+esc(o.i)+'" alt="">':kj(o.t))}
 function optOf(x,k){for(var i=0;i<x.opts.length;i++)if(x.opts[i].k===k)return x.opts[i];return null}
+// Layar skor + evaluasi memuat kunci jawaban. Di HP, screenshot hanya bisa diblokir oleh aplikasi (FLAG_SECURE di Android).
+// WAJIB_APP_HP = true: di browser HP halaman ini ditutup dan hanya bisa dibuka lewat aplikasi (user agent berisi "JoycareSecureApp").
+// Ubah ke false bila ingin halaman ini tetap terbuka di browser HP (dengan deteksi tombol & watermark saja).
+var WAJIB_APP_HP=true;
+var DI_HP=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),DI_APP=/JoycareSecureApp/i.test(navigator.userAgent);
 function ke_skor(row){
+  if(WAJIB_APP_HP&&DI_HP&&!DI_APP&&!ADMIN){
+    view('v-skor');EV=null;
+    $('skorbox').innerHTML='<div class="card"><h2 style="margin:0 0 10px;font:900 20px var(--disp)">Evaluasi hanya lewat aplikasi</h2><div class="msg">Demi keamanan kunci jawaban, halaman skor dan evaluasi soal di HP hanya bisa dibuka lewat aplikasi <b>Joycare Ujian</b> (anti-screenshot). '+(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'Untuk iPhone, mintalah sensei membahas soal, atau buka dari komputer.':'Pasang aplikasinya dari sensei, lalu buka halaman ini lagi.')+'</div><div class="btns"><button class="btn" data-act="back">Kembali ke daftar hasil</button></div></div>';
+    return;
+  }
   view('v-skor');EV=null;EVF='all';
   $('skorbox').innerHTML='<div class="card"><div class="msg">Memuat skor…</div></div>';
   google.script.run
