@@ -254,6 +254,13 @@ table.hasil .wt{color:#9FB0C6;font-size:13px}
   header h1{font-size:16px}header small{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#lylock{position:fixed;inset:0;background:rgba(200,16,46,.98);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;z-index:120;text-align:center}
+#lylock .box{max-width:460px}#lylock h2{margin:0 0 12px;font-size:26px}#lylock p{line-height:1.8;margin:0 0 16px}
+#lylock .cd{font:900 52px/1 var(--disp,sans-serif);letter-spacing:2px;margin:6px 0 18px}
+.lyblur{filter:blur(24px);pointer-events:none;user-select:none}
+#lywm{position:fixed;inset:0;pointer-events:none;z-index:90;opacity:.09}
+@media print{#v-skor,#lywm{display:none!important}body::before{content:"Pencetakan halaman evaluasi dilarang.";font-size:20px}}
 </style>
 </head>
 <body class="furi-on">
@@ -313,6 +320,8 @@ table.hasil .wt{color:#9FB0C6;font-size:13px}
 </main>
 <div id="zoom" class="hide" role="dialog" aria-label="Gambar diperbesar"><div class="zbar"><span id="zt">Ketuk gambar untuk memperbesar / memperkecil</span><button id="zx">Tutup</button></div><div class="zbox" id="zbox"><img id="zimg" alt=""></div></div>
 <div id="jedaov" class="hide" role="alertdialog"><div class="box"><h2>⏸ Ujian dijeda</h2><p>Sensei menghentikan waktu sementara. Waktu ujianmu tidak berkurang dan pelanggaran tidak dihitung. Tunggu sampai sensei melanjutkan; layar ini hilang sendiri.</p><p>Sisa waktu: <b id="jedasisa"></b></p></div></div>
+<div id="lylock" class="hide" role="alertdialog" aria-live="assertive"><div class="box"><h2 id="lyh">Layar dikunci</h2><p id="lym"></p><div class="cd hide" id="lycd"></div><p id="lys" style="font-weight:700"></p></div></div>
+<div id="lywm" class="hide" aria-hidden="true"></div>
 <div id="lock" class="hide" role="alertdialog" aria-live="assertive"><div class="box"><h2>Layar dikunci</h2><p id="lm"></p><p id="lst" style="font-weight:700"></p></div></div>
 <div id="pop" class="hide"><div class="box"><h3 id="pt"></h3><p id="pm"></p><div class="btns" id="pb"></div></div></div>
 
@@ -471,7 +480,7 @@ document.addEventListener('keydown',function(e){
 function bhMode(on){BAHAS=!!on;$('mKerja').classList.toggle('on',!BAHAS);$('mBahas').classList.toggle('on',BAHAS);
   $('bhhint').textContent=BAHAS?'Pilih paket untuk dibahas: soal, pilihan, dan jawaban yang benar ditampilkan. Panah ← → pindah soal, J menyembunyikan jawaban.':'Pilih paket untuk mengerjakan soal seperti siswa.'}
 $('mKerja').onclick=function(){bhMode(false)};$('mBahas').onclick=function(){bhMode(true)};
-function view(id){[].forEach.call(document.querySelectorAll('.view'),function(v){v.classList.toggle('hide',v.id!==id)});window.scrollTo(0,0)}
+function view(id){[].forEach.call(document.querySelectorAll('.view'),function(v){v.classList.toggle('hide',v.id!==id)});window.scrollTo(0,0);if(window.layarMode)layarMode(id==='v-skor')}
 function popup(t,m,btns){$('pt').textContent=t;$('pm').textContent=m;var b=$('pb');b.innerHTML='';
   (btns||[{t:'Tutup'}]).forEach(function(x){var e=document.createElement('button');e.className='btn'+(x.c?' '+x.c:'');e.textContent=x.t;
     e.onclick=function(){$('pop').classList.add('hide');if(x.f)x.f()};b.appendChild(e)});
@@ -705,7 +714,7 @@ function ke_skor(row){
   view('v-skor');EV=null;EVF='all';
   $('skorbox').innerHTML='<div class="card"><div class="msg">Memuat skor…</div></div>';
   google.script.run
-    .withFailureHandler(function(e){$('skorbox').innerHTML='<div class="card"><div class="msg">Gagal memuat: '+esc(e.message||e)+'</div><div class="btns"><button class="btn" data-act="back">Kembali ke daftar hasil</button></div></div>'})
+    .withFailureHandler(function(e){if(layarDariError(e))return;$('skorbox').innerHTML='<div class="card"><div class="msg">Gagal memuat: '+esc(e.message||e)+'</div><div class="btns"><button class="btn" data-act="back">Kembali ke daftar hasil</button></div></div>'})
     .withSuccessHandler(function(d){EV=d;renderEval();window.scrollTo(0,0)})
     .getEvaluasi(SESI.tiket,row);
 }
@@ -744,6 +753,68 @@ $('skorbox').onclick=function(e){
   if(e.target.closest('[data-act="back"]')){if(EV&&EV.belajar)ke_paket();else ke_hasil()}
 };
 $('hlist').onclick=function(e){var t=e.target.closest('[data-row]');if(t)ke_skor(t.dataset.row)};
+// ===== PERLINDUNGAN SCREENSHOT HALAMAN SKOR/EVALUASI =====
+// Browser tidak bisa mendeteksi semua screenshot (terutama tombol fisik HP). Yang dideteksi: PrintScreen, Win+Shift+S,
+// Cmd+Shift+3/4/5, Ctrl+Shift+S, cetak (Ctrl/Cmd+P). Hitungan & penguncian disimpan di server (sheet "Kunci Layar").
+var LYon=false,LYlock=false,LYtimer=null,LYpoll=null;
+function layarMode(on){
+  LYon=!!on&&!ADMIN;
+  var wm=$('lywm');if(!wm)return;
+  if(LYon){
+    var t=esc(String(S.nama||'')+' · '+new Date().toLocaleDateString('id-ID')),svg="<svg xmlns='http://www.w3.org/2000/svg' width='300' height='170'><text x='10' y='100' transform='rotate(-24 150 85)' font-family='sans-serif' font-size='17' font-weight='700' fill='#000'>"+t+"</text></svg>";
+    wm.style.backgroundImage="url(\"data:image/svg+xml,"+encodeURIComponent(svg)+"\")";wm.classList.remove('hide');
+  }else{wm.classList.add('hide');$('skorbox').classList.remove('lyblur')}
+}
+function layarKey(e){
+  if(!LYon||LYlock)return;
+  var k=e.key,c=e.code,hit=k==='PrintScreen'||c==='PrintScreen'||e.keyCode===44
+    ||((e.metaKey||e.ctrlKey)&&e.shiftKey&&(c==='KeyS'||c==='Digit3'||c==='Digit4'||c==='Digit5'))
+    ||((e.ctrlKey||e.metaKey)&&c==='KeyP');
+  if(hit){e.preventDefault();try{navigator.clipboard.writeText(' ').catch(function(){})}catch(x){}layarLapor()}
+}
+document.addEventListener('keydown',layarKey,true);document.addEventListener('keyup',layarKey,true);
+window.addEventListener('beforeprint',function(){if(LYon&&!LYlock)layarLapor()});
+function layarBlur(){if(LYon&&!LYlock&&(document.hidden||!document.hasFocus()))$('skorbox').classList.add('lyblur')}
+function layarFokus(){if(LYon&&!LYlock&&!document.hidden)$('skorbox').classList.remove('lyblur')}
+window.addEventListener('blur',layarBlur);window.addEventListener('focus',layarFokus);document.addEventListener('visibilitychange',function(){document.hidden?layarBlur():layarFokus()});
+function layarLapor(){
+  LYlock=true;$('skorbox').classList.add('lyblur');
+  $('lyh').textContent='Screenshot terdeteksi';$('lym').textContent='Mengecek ke server…';$('lys').textContent='';$('lycd').classList.add('hide');$('lylock').classList.remove('hide');
+  (function kirimLy(){
+    google.script.run
+      .withSuccessHandler(layarTampil)
+      .withFailureHandler(function(){$('lys').textContent='Gagal menghubungi server. Mencoba lagi…';setTimeout(kirimLy,3000)})
+      .catatLayar(SESI.tiket);
+  })();
+}
+function layarDariError(e){
+  var m=/LAYAR\|(\d+)\|(\d+)\|(\d)/.exec(String((e&&e.message)||e||''));
+  if(!m)return false;
+  LYlock=true;layarTampil({sisa:+m[1],n:+m[2],permanen:m[3]==='1'});return true;
+}
+function layarTampil(st){
+  clearInterval(LYtimer);clearInterval(LYpoll);
+  LYlock=true;$('lylock').classList.remove('hide');$('skorbox').classList.add('lyblur');
+  var ke=st.n>3?3:st.n;
+  if(st.permanen){
+    $('lyh').textContent='Akun dikunci';
+    $('lym').textContent='Kamu mencoba screenshot/cetak halaman evaluasi (pelanggaran ke-'+ke+' dari 3). Akun dikunci. Lapor ke sensei agar akunmu dibuka kembali.';
+    $('lycd').classList.add('hide');$('lys').textContent='Menunggu sensei membuka akun ('+S.nama+')';
+    LYpoll=setInterval(function(){google.script.run.withSuccessHandler(function(r){if(r&&!r.permanen&&!r.sisa)layarBuka()}).statusLayar(SESI.tiket)},10000);
+    return;
+  }
+  var akhir=Date.now()+st.sisa*1000;
+  $('lyh').textContent='Layar dikunci';
+  $('lym').textContent='Screenshot/cetak halaman evaluasi dilarang (pelanggaran ke-'+ke+' dari 3). '+(ke<2?'Pelanggaran berikutnya: dikunci 10 menit.':'Pelanggaran berikutnya: akun dikunci dan harus dibuka sensei.');
+  $('lys').textContent='';$('lycd').classList.remove('hide');
+  function t(){var s=Math.max(0,Math.ceil((akhir-Date.now())/1000));$('lycd').textContent=('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2);if(s<=0){clearInterval(LYtimer);layarBuka()}}
+  t();LYtimer=setInterval(t,500);
+}
+function layarBuka(){
+  clearInterval(LYtimer);clearInterval(LYpoll);LYlock=false;$('lylock').classList.add('hide');$('skorbox').classList.remove('lyblur');
+  if(S.nama)ke_hasil();
+}
+
 $('btnHasil').onclick=ke_hasil;$('btnHMuat').onclick=ke_hasil;$('btnHKembali').onclick=ke_paket;
 $('paketlist').onclick=function(e){var t=e.target.closest('.tile');if(!t)return;
   if(ADMIN&&BAHAS){ke_bahas(t.dataset.p);return}
