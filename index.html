@@ -795,10 +795,17 @@ window.addEventListener('blur',layarBlur);window.addEventListener('focus',layarF
 function layarLapor(){
   LYlock=true;$('skorbox').classList.add('lyblur');
   $('lyh').textContent='Screenshot terdeteksi';$('lym').textContent='Mengecek ke server…';$('lys').textContent='';$('lycd').classList.add('hide');$('lylock').classList.remove('hide');
+  var gagal=0;
   (function kirimLy(){
     google.script.run
       .withSuccessHandler(layarTampil)
-      .withFailureHandler(function(){$('lys').textContent='Gagal menghubungi server. Mencoba lagi…';setTimeout(kirimLy,3000)})
+      .withFailureHandler(function(e){
+        gagal++;var pesan=String((e&&e.message)||e||'');
+        if(gagal<3){$('lys').textContent='Gagal menghubungi server ('+pesan+'). Mencoba lagi…';setTimeout(kirimLy,2500);return}
+        // server tidak bisa dihubungi / belum diperbarui: jangan menjebak siswa di layar merah
+        $('lys').innerHTML='Tidak bisa mencatat ke server ('+esc(pesan)+'). Kabari sensei.<br><br><button class="btn" id="lyok" type="button">Tutup</button>';
+        $('lyok').onclick=function(){layarBuka(true)};
+      })
       .catatLayar(SESI.tiket);
   })();
 }
