@@ -766,7 +766,7 @@ function layarMode(on){
   var wm=$('lywm');if(!wm)return;
   if(LYon){
     var t=esc(String(S.nama||'')+' · '+new Date().toLocaleDateString('id-ID')),svg="<svg xmlns='http://www.w3.org/2000/svg' width='280' height='150'><text x='6' y='90' transform='rotate(-24 140 75)' font-family='sans-serif' font-size='19' font-weight='700' fill='#000'>"+t+"</text></svg>";
-    wm.style.opacity=DI_APP?'.09':'.22';wm.style.backgroundImage="url(\"data:image/svg+xml,"+encodeURIComponent(svg)+"\")";wm.classList.remove('hide');
+    wm.style.opacity=DI_APP?'.05':'.12';wm.style.backgroundImage="url(\"data:image/svg+xml,"+encodeURIComponent(svg)+"\")";wm.classList.remove('hide');
   }else{wm.classList.add('hide');$('skorbox').classList.remove('lyblur')}
 }
 function layarKey(e){
@@ -778,8 +778,19 @@ function layarKey(e){
 }
 document.addEventListener('keydown',layarKey,true);document.addEventListener('keyup',layarKey,true);
 window.addEventListener('beforeprint',function(){if(LYon&&!LYlock)layarLapor()});
-function layarBlur(){if(LYon&&!LYlock&&(document.hidden||!document.hasFocus()))$('skorbox').classList.add('lyblur')}
-function layarFokus(){if(LYon&&!LYlock&&!document.hidden)$('skorbox').classList.remove('lyblur')}
+// Logika sama dengan ujian: keluar dari halaman (ganti tab/aplikasi, panel notifikasi, overlay screenshot di sebagian HP) = pelanggaran.
+// Tidak berlaku di aplikasi Android (di sana layar sudah anti-screenshot) dan untuk akun sensei.
+var LYt=null;
+function layarBlur(){
+  if(!LYon||LYlock||DI_APP)return;
+  $('skorbox').classList.add('lyblur');clearTimeout(LYt);
+  if(document.hidden){layarLapor();return}
+  LYt=setTimeout(function(){if(LYon&&!LYlock&&!document.hidden&&!document.hasFocus())layarLapor()},1500);
+}
+function layarFokus(){
+  if(!LYon||LYlock||DI_APP)return;
+  clearTimeout(LYt);if(!document.hidden)$('skorbox').classList.remove('lyblur');
+}
 window.addEventListener('blur',layarBlur);window.addEventListener('focus',layarFokus);document.addEventListener('visibilitychange',function(){document.hidden?layarBlur():layarFokus()});
 function layarLapor(){
   LYlock=true;$('skorbox').classList.add('lyblur');
@@ -799,24 +810,31 @@ function layarDariError(e){
 function layarTampil(st){
   clearInterval(LYtimer);clearInterval(LYpoll);
   LYlock=true;$('lylock').classList.remove('hide');$('skorbox').classList.add('lyblur');
-  var ke=st.n>3?3:st.n;
+  var ke=Math.max(1,Math.min(3,st.n-1));   // pelanggaran ke-1 hanya peringatan: yang dihitung untuk kunci mulai dari ke-2
   if(st.permanen){
     $('lyh').textContent='Akun dikunci';
-    $('lym').textContent='Kamu mencoba screenshot/cetak halaman evaluasi (pelanggaran ke-'+ke+' dari 3). Akun dikunci. Lapor ke sensei agar akunmu dibuka kembali.';
+    $('lym').textContent='Kamu mencoba screenshot/keluar dari halaman evaluasi berulang kali. Akun dikunci. Lapor ke sensei agar akunmu dibuka kembali.';
     $('lycd').classList.add('hide');$('lys').textContent='Menunggu sensei membuka akun ('+S.nama+')';
     LYpoll=setInterval(function(){google.script.run.withSuccessHandler(function(r){if(r&&!r.permanen&&!r.sisa)layarBuka()}).statusLayar(SESI.tiket)},10000);
     return;
   }
+  if(st.peringatan){
+    $('lyh').textContent='Peringatan';
+    $('lym').textContent='Terdeteksi screenshot atau keluar dari halaman evaluasi. Ini peringatan pertama. Pelanggaran berikutnya: layar dikunci 5 menit, lalu 10 menit, lalu akun dikunci.';
+    $('lycd').classList.add('hide');$('lys').innerHTML='<button class="btn" id="lyok" type="button">Saya mengerti</button>';
+    $('lyok').onclick=function(){layarBuka(true)};
+    return;
+  }
   var akhir=Date.now()+st.sisa*1000;
   $('lyh').textContent='Layar dikunci';
-  $('lym').textContent='Screenshot/cetak halaman evaluasi dilarang (pelanggaran ke-'+ke+' dari 3). '+(ke<2?'Pelanggaran berikutnya: dikunci 10 menit.':'Pelanggaran berikutnya: akun dikunci dan harus dibuka sensei.');
+  $('lym').textContent='Screenshot atau keluar dari halaman evaluasi dilarang (pelanggaran ke-'+ke+' dari 3). '+(ke<2?'Pelanggaran berikutnya: dikunci 10 menit.':'Pelanggaran berikutnya: akun dikunci dan harus dibuka sensei.');
   $('lys').textContent='';$('lycd').classList.remove('hide');
   function t(){var s=Math.max(0,Math.ceil((akhir-Date.now())/1000));$('lycd').textContent=('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2);if(s<=0){clearInterval(LYtimer);layarBuka()}}
   t();LYtimer=setInterval(t,500);
 }
-function layarBuka(){
+function layarBuka(tetap){
   clearInterval(LYtimer);clearInterval(LYpoll);LYlock=false;$('lylock').classList.add('hide');$('skorbox').classList.remove('lyblur');
-  if(S.nama)ke_hasil();
+  if(!tetap&&S.nama)ke_hasil();
 }
 
 $('btnHasil').onclick=ke_hasil;$('btnHMuat').onclick=ke_hasil;$('btnHKembali').onclick=ke_paket;
