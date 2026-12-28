@@ -710,23 +710,16 @@ function ke_hasil(){
 var EV=null,EVF='all';
 function optHtml(o){return !o?'-':(o.i?'<img class="oimg" src="'+esc(o.i)+'" alt="">':kj(o.t))}
 function optOf(x,k){for(var i=0;i<x.opts.length;i++)if(x.opts[i].k===k)return x.opts[i];return null}
-// Layar skor + evaluasi memuat kunci jawaban. Di HP, screenshot hanya bisa diblokir oleh aplikasi (FLAG_SECURE di Android).
-// WAJIB_APP_HP = true: di browser HP halaman ini ditutup dan hanya bisa dibuka lewat aplikasi (user agent berisi "JoycareSecureApp").
-// Ubah ke false bila ingin halaman ini tetap terbuka di browser HP (dengan deteksi tombol & watermark saja).
-var WAJIB_APP_HP=true;
-var DI_HP=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),DI_APP=/JoycareSecureApp/i.test(navigator.userAgent);
+// Aplikasi Android (user agent "JoycareSecureApp") = anti-screenshot penuh -> kunci jawaban lengkap.
+// Browser/link (termasuk iPhone): watermark jelas + jawaban benar untuk soal yang salah disembunyikan.
+var DI_APP=/JoycareSecureApp/i.test(navigator.userAgent);
 function ke_skor(row){
-  if(WAJIB_APP_HP&&DI_HP&&!DI_APP&&!ADMIN){
-    view('v-skor');EV=null;
-    $('skorbox').innerHTML='<div class="card"><h2 style="margin:0 0 10px;font:900 20px var(--disp)">Evaluasi hanya lewat aplikasi</h2><div class="msg">Demi keamanan kunci jawaban, halaman skor dan evaluasi soal di HP hanya bisa dibuka lewat aplikasi <b>Joycare Ujian</b> (anti-screenshot). '+(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'Untuk iPhone, mintalah sensei membahas soal, atau buka dari komputer.':'Pasang aplikasinya dari sensei, lalu buka halaman ini lagi.')+'</div><div class="btns"><button class="btn" data-act="back">Kembali ke daftar hasil</button></div></div>';
-    return;
-  }
   view('v-skor');EV=null;EVF='all';
   $('skorbox').innerHTML='<div class="card"><div class="msg">Memuat skor…</div></div>';
   google.script.run
     .withFailureHandler(function(e){if(layarDariError(e))return;$('skorbox').innerHTML='<div class="card"><div class="msg">Gagal memuat: '+esc(e.message||e)+'</div><div class="btns"><button class="btn" data-act="back">Kembali ke daftar hasil</button></div></div>'})
     .withSuccessHandler(function(d){EV=d;renderEval();window.scrollTo(0,0)})
-    .getEvaluasi(SESI.tiket,row);
+    .getEvaluasi(SESI.tiket,row,DI_APP||ADMIN);
 }
 function renderEval(){
   if(!EV)return;
@@ -740,6 +733,7 @@ function renderEval(){
     +[['all','Semua ('+d.items.length+')'],['salah','Salah ('+ns+')'],['benar','Benar ('+nb+')'],['kosong','Belum dijawab ('+nk+')']].map(function(c){
       return '<button type="button" data-f="'+c[0]+'" class="'+(EVF===c[0]?'on':'')+'">'+c[1]+'</button>'}).join('')+'</div></div>';
   var LB={benar:'Benar',salah:'Salah',kosong:'Belum dijawab',nokey:'Tanpa kunci'},shown=0;
+  if(!DI_APP&&!ADMIN)h='<div class="card" style="border-left:5px solid #c8102e"><b>⚠ Screenshot dilarang.</b> Halaman ini bertanda nama kamu ('+esc(S.nama)+'). Tangkapan layar yang beredar bisa dilacak kepadamu.</div>'+h;
   d.items.forEach(function(x){
     if(EVF!=='all'&&x.st!==EVF)return;shown++;
     h+='<div class="card ev '+x.st+'"><p class="evt">Soal '+x.no+(x.bagian?' · '+esc(x.bagian):'')+' ('+LB[x.st]+')</p>'
@@ -751,7 +745,7 @@ function renderEval(){
         var ok=!!x.ans&&o.k===x.ans, me=x.jaw&&o.k===x.jaw;
         return '<div class="evo'+(ok?' ok':'')+(me&&!ok?' no':'')+(me?' me':'')+'"><span class="bl">'+esc(o.k)+'</span><span class="evt2">'+optHtml(o)+'</span>'
           +(ok||me?'<span class="tg" role="img" aria-label="'+(ok?'Jawaban benar':'Jawaban salah')+'">'+(ok?'✓':'✗')+'</span>':'')+'</div>'}).join('')+'</div>'
-      +(x.ans?'':'<div class="evbox nol">Kunci jawaban soal ini belum diisi.</div>')
+      +(x.ans?'':(x.sembunyi?'<div class="evbox nol">Jawaban yang benar disembunyikan di browser. Buka lewat aplikasi Joycare Ujian (Android) atau tanyakan ke sensei.</div>':'<div class="evbox nol">Kunci jawaban soal ini belum diisi.</div>'))
       +(x.jaw?'':'<div class="evbox nol"><b>Jawaban saya:</b>Tidak dijawab</div>')
       +'</div>';
   });
@@ -771,8 +765,8 @@ function layarMode(on){
   LYon=!!on&&!ADMIN;
   var wm=$('lywm');if(!wm)return;
   if(LYon){
-    var t=esc(String(S.nama||'')+' · '+new Date().toLocaleDateString('id-ID')),svg="<svg xmlns='http://www.w3.org/2000/svg' width='300' height='170'><text x='10' y='100' transform='rotate(-24 150 85)' font-family='sans-serif' font-size='17' font-weight='700' fill='#000'>"+t+"</text></svg>";
-    wm.style.backgroundImage="url(\"data:image/svg+xml,"+encodeURIComponent(svg)+"\")";wm.classList.remove('hide');
+    var t=esc(String(S.nama||'')+' · '+new Date().toLocaleDateString('id-ID')),svg="<svg xmlns='http://www.w3.org/2000/svg' width='280' height='150'><text x='6' y='90' transform='rotate(-24 140 75)' font-family='sans-serif' font-size='19' font-weight='700' fill='#000'>"+t+"</text></svg>";
+    wm.style.opacity=DI_APP?'.09':'.22';wm.style.backgroundImage="url(\"data:image/svg+xml,"+encodeURIComponent(svg)+"\")";wm.classList.remove('hide');
   }else{wm.classList.add('hide');$('skorbox').classList.remove('lyblur')}
 }
 function layarKey(e){
